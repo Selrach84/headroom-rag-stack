@@ -1,0 +1,66 @@
+# GitHub Actions workflow for automated PR code review using
+# alibaba/open-code-review (OCR).
+#
+# SETUP (one-time per repo):
+#   1. Copy this file to <repo>/.github/workflows/ocr-review.yml
+#   2. Add these repository secrets (Settings → Secrets → Actions):
+#      - OCR_LLM_URL:        Your LLM API endpoint (e.g. https://api.openai.com/v1)
+#      - OCR_LLM_TOKEN:       Your LLM API key
+#      - OCR_LLM_MODEL:       Model name (e.g. gpt-4o, deepseek-chat, glm-4.6)
+#      - OCR_USE_ANTHROPIC:   "true" for Anthropic models, "" for OpenAI-compatible
+#   3. Push — the next PR will trigger an automated review
+#
+# For ollama-cloud / self-hosted endpoints:
+#   - OCR_LLM_URL:   https://www.orgo.ai/api/v1  (or your ollama endpoint)
+#   - OCR_LLM_TOKEN:  your API key
+#   - OCR_LLM_MODEL:  glm-5.2  (or deepseek-v4-pro:0813, etc.)
+#   - OCR_USE_ANTHROPIC: ""  (ollama uses OpenAI-compatible protocol)
+#
+# NOTES:
+#   - Reviews are posted as inline PR comments + a sticky summary.
+#   - Incremental mode: only new/changed lines are reviewed on force-push.
+#   - The action does NOT use delegation mode — it runs the full LLM review.
+#     Delegation mode is for local agent integration (see the skill workflow).
+#   - Free for public repos via GitHub Actions; LLM cost depends on your provider.
+
+name: OCR Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  # Manual trigger for testing
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Full history for accurate merge-base detection
+
+      - name: Run OpenCodeReview
+        uses: alibaba/open-code-review@main
+        with:
+          llm_url: ${{ secrets.OCR_LLM_URL }}
+          llm_auth_token: ${{ secrets.OCR_LLM_TOKEN }}
+          llm_model: ${{ secrets.OCR_LLM_MODEL }}
+          llm_use_anthropic: ${{ secrets.OCR_USE_ANTHROPIC }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          # --- Optional tuning ---
+          # language: English
+          # llm_timeout: 300
+          # review_concurrency: 5
+          # review_task_timeout: 10
+          # sticky_summary: true
+          # incremental: true
+          # incremental_overlap_threshold: 0.3
+          # review_comment_batch_size: 50
+          # upload_artifacts: true
+          # route_severity_below: medium
+          # route_categories: ""
